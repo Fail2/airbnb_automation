@@ -3,7 +3,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from automation.models import TestResult
 
@@ -61,3 +62,22 @@ def validation(
         )
     except Exception:
         logger.exception("Failed to save result for %s", test_case)
+
+
+def close_price_modal(page: Page, page_name: str) -> None:
+    """Close the price modal if it appears on the current page."""
+
+    with validation(page, f"{page_name} - Price modal check") as result:
+        modal = page.locator('[role="dialog"][aria-label*="one price for your trip"]')
+        close_button = modal.locator('button[aria-label="Close"]')
+
+        try:
+            modal.wait_for(state="visible", timeout=3000)
+        except PlaywrightTimeoutError:
+            result.comment = "No price modal appeared."
+            return
+
+        close_button.click()
+        expect(modal).to_be_hidden()
+
+        result.comment = "Price modal closed successfully."
