@@ -126,3 +126,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Automation configuration
 BASE_URL = "https://www.airbnb.com/"
+
+BROWSER_HEADLESS = False
+BROWSER_TIMEOUT = 30_000
+BROWSER_SLOW_MO = 300
