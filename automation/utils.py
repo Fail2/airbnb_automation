@@ -3,10 +3,14 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from django.conf import settings
+from django.utils import timezone
 from playwright.sync_api import Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from automation.models import TestResult
+
+logger = logging.getLogger(__name__)
 
 
 def save_result(
@@ -23,9 +27,6 @@ def save_result(
         passed=passed,
         comment=comment,
     )
-
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -81,3 +82,21 @@ def close_price_modal(page: Page, page_name: str) -> None:
         expect(modal).to_be_hidden()
 
         result.comment = "Price modal closed successfully."
+
+
+def take_screenshot(page: Page, name: str) -> None:
+    """Capture a viewport screenshot with a timestamp."""
+
+    try:
+        screenshot_dir = settings.BASE_DIR / "screenshots"
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+
+        timestamp = timezone.localtime().strftime("%Y%m%d_%H%M%S")
+        filename = f"{name}_{timestamp}.png"
+
+        page.screenshot(
+            path=screenshot_dir / filename,
+        )
+
+    except Exception:
+        logger.exception("Failed to capture screenshot: %s", name)

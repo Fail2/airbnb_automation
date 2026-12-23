@@ -1,6 +1,8 @@
 from django.conf import settings
 from playwright.sync_api import sync_playwright
 
+from automation.pages.home_page import HomePage
+
 
 def run_tests() -> None:
     """Initialize the browser and execute the automation journey."""
@@ -20,8 +22,12 @@ def run_tests() -> None:
 
                 page = context.new_page()
 
-                # Automation steps will be added here.
-                page.goto(settings.BASE_URL)
+                home_page = HomePage(page)
+
+                # Step 01
+                home_page.verify_homepage_and_setup_search()
+
+                # Temporary pause for manual verification
                 page.pause()
 
             finally:
