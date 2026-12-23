@@ -30,8 +30,13 @@ def run_tests() -> None:
                 # Step 02
                 home_page.verify_search_suggestions()
 
-                page.pause()
+                # Step 03
+                check_in, check_out = home_page.verify_date_picker()
 
+                # Temporary verification
+                print(f"Check-in: {check_in}, Checkout: {check_out}")
+
+                page.pause()
             finally:
                 context.close()
 

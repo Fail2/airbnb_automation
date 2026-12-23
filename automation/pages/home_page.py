@@ -1,8 +1,12 @@
 import logging
 import random
+import re
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
-from playwright.sync_api import Page, expect
+from django.utils import timezone
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import Locator, Page, expect
 
 from automation.utils import close_price_modal, take_screenshot, validation
 
@@ -49,6 +53,25 @@ class HomePage:
         self.suggestion_container = page.locator("#bigsearch-query-location-listbox")
         self.suggestion_items = self.suggestion_container.locator(
             '[role="option"][data-search-suggestion="true"]:visible'
+        )
+
+        # Date picker elements
+        self.date_input = page.get_by_role("button", name=re.compile(r"^When\b"))
+
+        self.date_picker = page.locator('[role="application"][aria-label="Calendar"]')
+
+        self.month_headings = self.date_picker.locator("h2:visible")
+
+        self.next_month_button = self.date_picker.locator(
+            'button[aria-label^="Move forward"]'
+        )
+
+        self.selected_check_in = self.date_picker.locator(
+            'button[aria-label*="Selected check-in date"]'
+        )
+
+        self.selected_check_out = self.date_picker.locator(
+            'button[aria-label*="Selected checkout date"]'
         )
 
     def verify_homepage_and_setup_search(self) -> None:
@@ -221,3 +244,179 @@ class HomePage:
             )
 
         return clicked_location
+
+    def _get_selected_date(self, locator: Locator) -> date | None:
+        """Extract the selected date from a calendar element."""
+
+        try:
+            date_value = locator.get_attribute(
+                "data-state--date-string",
+                timeout=5000,
+            )
+
+            return date.fromisoformat(date_value) if date_value else None
+
+        except (PlaywrightError, ValueError):
+            logger.exception("Failed to extract selected date.")
+            return None
+
+    def verify_date_picker(self) -> tuple[date | None, date | None]:
+        """Select dates and validate the displayed date range."""
+
+        check_in: date | None = None
+        check_out: date | None = None
+        actual_check_in: date | None = None
+        actual_check_out: date | None = None
+        calendar_month: datetime | None = None
+        check_in_selected = False
+
+        # TC-03.01: Date picker visibility
+        with validation(
+            self.page, "home_page - Date picker visibility check"
+        ) as result:
+            expect(self.date_picker).to_be_visible()
+
+            result.comment = "Date picker opened automatically and is visible."
+
+        # Navigate to a random future month
+        month_clicks = random.randint(3, 8)
+
+        try:
+            for _ in range(month_clicks):
+                current_month = self.month_headings.first.inner_text()
+
+                self.next_month_button.click()
+
+                expect(self.month_headings.first).not_to_have_text(current_month)
+
+            month_text = self.month_headings.first.inner_text().strip()
+            calendar_month = datetime.strptime(month_text, "%B %Y")
+
+        except (PlaywrightError, AssertionError, ValueError):
+            logger.exception("Failed to navigate or extract calendar month.")
+
+        # Generate check-in and checkout dates
+        if calendar_month is not None:
+            check_in = date(
+                year=calendar_month.year,
+                month=calendar_month.month,
+                day=random.randint(1, 20),
+            )
+
+            check_out = check_in + timedelta(days=10)
+
+        # TC-03.02: Check-in date selection
+        with validation(
+            self.page, "home_page - Check-in date selection check"
+        ) as result:
+            if check_in is None:
+                raise ValueError("Check-in date is unavailable.")
+
+            check_in_button = self.date_picker.locator(
+                f'button[data-state--date-string="{check_in:%Y-%m-%d}"]'
+            )
+
+            check_in_button.click()
+
+            expect(check_in_button).to_have_attribute(
+                "aria-label", re.compile("Selected check-in date")
+            )
+
+            check_in_selected = True
+
+            result.comment = f"Selected check-in date: {check_in:%d %B %Y}."
+
+        # TC-03.03: Checkout date selection
+        with validation(
+            self.page, "home_page - Checkout date selection check"
+        ) as result:
+            if check_out is None:
+                raise ValueError("Checkout date is unavailable.")
+
+            if not check_in_selected:
+                raise ValueError("Cannot select checkout because check-in failed.")
+
+            check_out_button = self.date_picker.locator(
+                f'button[data-state--date-string="{check_out:%Y-%m-%d}"]'
+            )
+
+            expect(check_out_button).to_have_attribute(
+                "aria-label", re.compile("Select as checkout date")
+            )
+
+            check_out_button.click()
+
+            result.comment = f"Clicked checkout date: {check_out:%d %B %Y}."
+
+        # TC-03.04: Selected date range validation
+        with validation(self.page, "home_page - Selected date range check") as result:
+            if not self.date_picker.is_visible():
+                self.date_input.click()
+
+            expect(self.date_picker).to_be_visible()
+
+            # Extract both dates independently
+            actual_check_in = self._get_selected_date(self.selected_check_in)
+            actual_check_out = self._get_selected_date(self.selected_check_out)
+
+            if actual_check_in is None or actual_check_out is None:
+                raise ValueError(
+                    f"Displayed check-in: {actual_check_in}, "
+                    f"Displayed checkout: {actual_check_out}."
+                )
+
+            today = timezone.localdate()
+            stay_duration = (actual_check_out - actual_check_in).days
+
+            if actual_check_in < today:
+                raise ValueError(
+                    f"Check-in date {actual_check_in} is earlier than today {today}."
+                )
+
+            if stay_duration != 10:
+                raise ValueError(
+                    f"Expected stay: 10 days, Actual stay: {stay_duration} days."
+                )
+
+            result.comment = (
+                f"Check-in: {actual_check_in}, "
+                f"Checkout: {actual_check_out}, "
+                f"Stay duration: {stay_duration} days."
+            )
+
+        # TC-03.05: Check-in date consistency
+        with validation(
+            self.page, "home_page - Check-in date consistency check"
+        ) as result:
+            comment = (
+                f"Selected check-in: {check_in}, Displayed check-in: {actual_check_in}."
+            )
+
+            if check_in is None or check_in != actual_check_in:
+                raise ValueError(comment)
+
+            result.comment = comment
+
+        # TC-03.06: Checkout date consistency
+        with validation(
+            self.page, "home_page - Checkout date consistency check"
+        ) as result:
+            comment = (
+                f"Selected checkout: {check_out}, "
+                f"Displayed checkout: {actual_check_out}."
+            )
+
+            if check_out is None or check_out != actual_check_out:
+                raise ValueError(comment)
+
+            result.comment = comment
+
+        # Capture screenshot
+        if check_in is not None and check_out is not None:
+            screenshot_name = f"03_date_picker_{check_in}_to_{check_out}"
+        else:
+            screenshot_name = "03_date_picker_unavailable"
+
+        take_screenshot(self.page, screenshot_name)
+
+        return check_in, check_out
