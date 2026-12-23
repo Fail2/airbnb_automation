@@ -8,7 +8,7 @@ from django.utils import timezone
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Locator, Page, expect
 
-from automation.utils import close_price_modal, take_screenshot, validation
+from automation.utils import close_modal, take_screenshot, validation
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +97,7 @@ class HomePage:
             result.comment = "Homepage loaded successfully."
 
         # TC-01.02: Price modal handling
-        close_price_modal(self.page, "home_page")
+        close_modal(self.page, "home_page")
 
         # TC-01.03: Homepage visibility
         with validation(self.page, "home_page - Homepage visibility check") as result:

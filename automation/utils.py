@@ -74,24 +74,32 @@ def validation(
         logger.exception("Failed to save result for %s", test_case)
 
 
-def close_price_modal(page: Page, page_name: str) -> None:
-    """Close the price modal if it appears on the current page."""
+def close_modal(page: Page, page_name: str) -> None:
+    """Close a visible dialog if one appears on the page."""
 
-    with validation(page, f"{page_name} - Price modal check") as result:
-        modal = page.locator('[role="dialog"][aria-label*="one price for your trip"]')
-        close_button = modal.locator('button[aria-label="Close"]')
+    with validation(page, f"{page_name} - Modal check") as result:
+        modal = page.locator(
+            'xpath=//*[@role="dialog" or self::dialog]'
+        ).filter(visible=True)
 
         try:
-            modal.wait_for(state="visible", timeout=3000)
+            modal.wait_for(state="visible", timeout=5000)
+
         except PlaywrightTimeoutError:
-            result.comment = "No price modal appeared."
+            result.comment = "No modal appeared within 5 seconds."
             return
 
-        close_button.click()
-        expect(modal).to_be_hidden()
+        modal_name = modal.get_attribute("aria-label") or "Unknown modal"
 
-        result.comment = "Price modal closed successfully."
+        close_button = modal.locator(
+            'xpath=.//button[@aria-label="Close"]'
+        )
 
+        close_button.click(timeout=5000)
+
+        expect(modal).to_be_hidden(timeout=5000)
+
+        result.comment = f"Modal closed successfully. Modal: {modal_name}"
 
 def take_screenshot(page: Page, name: str) -> None:
     """Capture a viewport screenshot with a timestamp."""
