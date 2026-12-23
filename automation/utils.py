@@ -1,9 +1,11 @@
 import logging
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 
 from django.conf import settings
+from django.db import connections
 from django.utils import timezone
 from playwright.sync_api import Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -19,14 +21,21 @@ def save_result(
     passed: bool,
     comment: str,
 ) -> None:
-    """Save an individual validation result to the database."""
+    """Save a test result in a separate database thread."""
 
-    TestResult.objects.create(
-        test_case=test_case,
-        url=url,
-        passed=passed,
-        comment=comment,
-    )
+    def create_result() -> None:
+        try:
+            TestResult.objects.create(
+                test_case=test_case,
+                url=url,
+                passed=passed,
+                comment=comment,
+            )
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        executor.submit(create_result).result()
 
 
 @dataclass
