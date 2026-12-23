@@ -74,6 +74,20 @@ class HomePage:
             'button[aria-label*="Selected checkout date"]'
         )
 
+        # Guest picker elements
+        self.guest_input = page.get_by_role(
+            "button",
+            name=re.compile(r"^Who\b"),
+        )
+
+        self.guest_picker = page.get_by_test_id(
+            "search-block-filter-stepper-row-adults"
+        )
+
+        self.search_button = page.get_by_test_id(
+            "structured-search-input-search-button"
+        )
+
     def verify_homepage_and_setup_search(self) -> None:
         """Verify the homepage and initialize the location search."""
 
@@ -420,3 +434,176 @@ class HomePage:
         take_screenshot(self.page, screenshot_name)
 
         return check_in, check_out
+
+    def _get_displayed_guests(
+        self,
+    ) -> tuple[int | None, int | None, int | None]:
+        """Extract displayed guest, infant and pet counts."""
+
+        try:
+            text = self.guest_input.inner_text(timeout=3000)
+            summary = " ".join(text.lower().split())
+
+            matches = re.findall(
+                r"\b(\d+)\s+(guest|infant|pet)s?\b",
+                summary,
+            )
+
+            counts = {category: int(count) for count, category in matches}
+
+            guests = counts.get("guest")
+            infants = counts.get("infant")
+            pets = counts.get("pet")
+
+            if guests is not None:
+                if not re.search(r"\binfants?\b", summary):
+                    infants = 0
+
+                if not re.search(r"\bpets?\b", summary):
+                    pets = 0
+
+            return guests, infants, pets
+
+        except PlaywrightError:
+            logger.exception("Failed to extract displayed guest counts.")
+            return None, None, None
+
+    def _set_guest_count(self, category: str, target: int) -> int | None:
+        """Adjust a guest category and return its actual selected count."""
+
+        try:
+            counter = self.page.get_by_test_id(f"stepper-{category}-value")
+
+            current = int(counter.inner_text(timeout=3000).strip())
+
+            if current == target:
+                return current
+
+            action = "increase" if target > current else "decrease"
+
+            button = self.page.get_by_test_id(f"stepper-{category}-{action}-button")
+
+            for _ in range(abs(target - current)):
+                if not button.is_enabled(timeout=3000):
+                    break
+
+                button.click(timeout=5000)
+
+            return int(counter.inner_text(timeout=3000).strip())
+
+        except (PlaywrightError, ValueError):
+            logger.exception("Failed to adjust %s count.", category)
+            return None
+
+    def verify_guest_picker(self) -> int | None:
+        """Select guests, validate displayed counts and submit search."""
+
+        picker_visible = False
+
+        # TC-04.01: Guest picker visibility
+        with validation(
+            self.page, "home_page - Guest picker visibility check"
+        ) as result:
+            if not self.guest_picker.is_visible():
+                self.guest_input.click(timeout=5000)
+
+            expect(self.guest_picker).to_be_visible(timeout=5000)
+
+            adults_button = self.page.get_by_test_id("stepper-adults-increase-button")
+
+            adults_button.click(trial=True, timeout=10000)
+
+            picker_visible = True
+            result.comment = "Guest picker is visible."
+
+        # Generate random guest values
+        total_guests = random.randint(2, 5)
+        adults = random.randint(2, total_guests)
+        children = total_guests - adults
+        infants = random.randint(0, 5)
+        pets = random.randint(0, 5)
+
+        # Initialize selected values
+        selected_adults = None
+        selected_children = None
+        selected_infants = None
+        selected_pets = None
+
+        # Select and store actual counter values
+        if picker_visible:
+            selected_adults = self._set_guest_count("adults", adults)
+            selected_children = self._set_guest_count("children", children)
+            selected_infants = self._set_guest_count("infants", infants)
+            selected_pets = self._set_guest_count("pets", pets)
+
+        selected_guests = (
+            selected_adults + selected_children
+            if selected_adults is not None and selected_children is not None
+            else None
+        )
+
+        # Capture screenshot before consistency validations
+        if None not in (selected_guests, selected_infants, selected_pets):
+            screenshot_name = (
+                f"04_guest_picker_{selected_guests}_guests_"
+                f"{selected_infants}_infants_{selected_pets}_pets"
+            )
+        else:
+            screenshot_name = "04_guest_picker_unavailable"
+
+        take_screenshot(self.page, screenshot_name)
+
+        # Extract displayed guest values
+        displayed_guests, displayed_infants, displayed_pets = (
+            self._get_displayed_guests()
+        )
+
+        # TC-04.02: Guest count consistency
+        with validation(
+            self.page, "home_page - Guest count consistency check"
+        ) as result:
+            comment = (
+                f"Adults: {selected_adults}, "
+                f"Children: {selected_children}, "
+                f"Selected guests: {selected_guests}, "
+                f"Displayed guests: {displayed_guests}."
+            )
+
+            if selected_guests is None or selected_guests != displayed_guests:
+                raise ValueError(comment)
+
+            result.comment = comment
+
+        # TC-04.03: Infant count consistency
+        with validation(
+            self.page, "home_page - Infant count consistency check"
+        ) as result:
+            comment = (
+                f"Selected infants: {selected_infants}, "
+                f"Displayed infants: {displayed_infants}."
+            )
+
+            if selected_infants is None or selected_infants != displayed_infants:
+                raise ValueError(comment)
+
+            result.comment = comment
+
+        # TC-04.04: Pet count consistency
+        with validation(self.page, "home_page - Pet count consistency check") as result:
+            comment = (
+                f"Selected pets: {selected_pets}, Displayed pets: {displayed_pets}."
+            )
+
+            if selected_pets is None or selected_pets != displayed_pets:
+                raise ValueError(comment)
+
+            result.comment = comment
+
+        # Submit search
+        try:
+            self.search_button.click(timeout=10000)
+
+        except PlaywrightError:
+            logger.exception("Failed to click the search button.")
+
+        return selected_guests

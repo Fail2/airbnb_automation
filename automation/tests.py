@@ -33,8 +33,13 @@ def run_tests() -> None:
                 # Step 03
                 check_in, check_out = home_page.verify_date_picker()
 
+                # Step 04
+                guest_count = home_page.verify_guest_picker()
+
                 # Temporary verification
-                print(f"Check-in: {check_in}, Checkout: {check_out}")
+                print(f"Check-in: {check_in}")
+                print(f"Checkout: {check_out}")
+                print(f"Guests: {guest_count}")
 
                 page.pause()
             finally:
