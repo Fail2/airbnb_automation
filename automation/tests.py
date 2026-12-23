@@ -27,7 +27,9 @@ def run_tests() -> None:
                 # Step 01
                 home_page.verify_homepage_and_setup_search()
 
-                # Temporary pause for manual verification
+                # Step 02
+                home_page.verify_search_suggestions()
+
                 page.pause()
 
             finally:
