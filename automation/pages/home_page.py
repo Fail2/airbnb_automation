@@ -126,7 +126,7 @@ class HomePage:
 
         take_screenshot(
             self.page,
-            f"01_homepage_before_typing_{location_name}",
+            f"step_01_homepage_before_typing_{location_name}",
         )
 
         # Type the selected location
@@ -167,7 +167,7 @@ class HomePage:
 
         take_screenshot(
             self.page,
-            f"02_homepage_{screenshot_status}_{country_name}",
+            f"step_02_homepage_{screenshot_status}_{country_name}",
         )
 
         # Handle unavailable suggestions
@@ -427,9 +427,9 @@ class HomePage:
 
         # Capture screenshot
         if check_in is not None and check_out is not None:
-            screenshot_name = f"03_date_picker_{check_in}_to_{check_out}"
+            screenshot_name = f"step_03_date_picker_{check_in}_to_{check_out}"
         else:
-            screenshot_name = "03_date_picker_unavailable"
+            screenshot_name = "step_03_date_picker_unavailable"
 
         take_screenshot(self.page, screenshot_name)
 
