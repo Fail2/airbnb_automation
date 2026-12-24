@@ -441,7 +441,7 @@ class HomePage:
         """Extract displayed guest, infant and pet counts."""
 
         try:
-            text = self.guest_input.inner_text(timeout=3000)
+            text = self.guest_input.inner_text(timeout=5000)
             summary = " ".join(text.lower().split())
 
             matches = re.findall(
@@ -469,29 +469,41 @@ class HomePage:
             return None, None, None
 
     def _set_guest_count(self, category: str, target: int) -> int | None:
-        """Adjust a guest category and return its actual selected count."""
+        """Adjust a guest count and wait for each counter update."""
 
         try:
-            counter = self.page.get_by_test_id(f"stepper-{category}-value")
+            counter = self.search_bar.get_by_test_id(f"stepper-{category}-value")
 
-            current = int(counter.inner_text(timeout=3000).strip())
+            expect(counter).to_be_visible(timeout=5000)
+
+            current = int(counter.inner_text(timeout=5000).strip())
 
             if current == target:
                 return current
 
             action = "increase" if target > current else "decrease"
+            step = 1 if target > current else -1
 
-            button = self.page.get_by_test_id(f"stepper-{category}-{action}-button")
+            button = self.search_bar.get_by_test_id(
+                f"stepper-{category}-{action}-button"
+            )
 
             for _ in range(abs(target - current)):
-                if not button.is_enabled(timeout=3000):
-                    break
+                expect(button).to_be_enabled(timeout=5000)
 
                 button.click(timeout=5000)
 
-            return int(counter.inner_text(timeout=3000).strip())
+                current += step
 
-        except (PlaywrightError, ValueError):
+                # Wait for the website to update the counter.
+                expect(counter).to_have_text(
+                    str(current),
+                    timeout=5000,
+                )
+
+            return int(counter.inner_text(timeout=5000).strip())
+
+        except (PlaywrightError, AssertionError, ValueError):
             logger.exception("Failed to adjust %s count.", category)
             return None
 
@@ -502,24 +514,33 @@ class HomePage:
 
         # TC-04.01: Guest picker visibility
         with validation(
-            self.page, "home_page - Guest picker visibility check"
+            self.page,
+            "home_page - Guest picker visibility check",
         ) as result:
-            if not self.guest_picker.is_visible():
-                self.guest_input.click(timeout=5000)
+            self.guest_input.click(timeout=5000)
+
+            # Wait for the calendar to close.
+            expect(self.date_picker).to_be_hidden(timeout=5000)
+
+            # Wait for the guest picker to expand.
+            expect(self.guest_input).to_have_attribute(
+                "aria-expanded",
+                "true",
+                timeout=5000,
+            )
 
             expect(self.guest_picker).to_be_visible(timeout=5000)
 
-            adults_button = self.page.get_by_test_id("stepper-adults-increase-button")
-
-            adults_button.click(trial=True, timeout=10000)
-
             picker_visible = True
-            result.comment = "Guest picker is visible."
+
+            result.comment = "Guest picker opened successfully."
 
         # Generate random guest values
         total_guests = random.randint(2, 5)
+
         adults = random.randint(2, total_guests)
         children = total_guests - adults
+
         infants = random.randint(0, 5)
         pets = random.randint(0, 5)
 
@@ -529,7 +550,7 @@ class HomePage:
         selected_infants = None
         selected_pets = None
 
-        # Select and store actual counter values
+        # Select guests and store actual counter values
         if picker_visible:
             selected_adults = self._set_guest_count("adults", adults)
             selected_children = self._set_guest_count("children", children)
@@ -545,11 +566,11 @@ class HomePage:
         # Capture screenshot before consistency validations
         if None not in (selected_guests, selected_infants, selected_pets):
             screenshot_name = (
-                f"04_guest_picker_{selected_guests}_guests_"
+                f"step_04_guest_picker_{selected_guests}_guests_"
                 f"{selected_infants}_infants_{selected_pets}_pets"
             )
         else:
-            screenshot_name = "04_guest_picker_unavailable"
+            screenshot_name = "step_04_guest_picker_unavailable"
 
         take_screenshot(self.page, screenshot_name)
 
