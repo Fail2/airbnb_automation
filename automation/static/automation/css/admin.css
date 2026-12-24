@@ -1,0 +1,64 @@
+/* Allow the results container to shrink within the available space. */
+#changelist .changelist-form-container {
+    min-width: 0;
+}
+
+/* Keep the table within the available width. */
+#result_list {
+    width: 100%;
+    table-layout: fixed;
+}
+
+/* Wrap long content without changing default table borders. */
+#result_list th,
+#result_list td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Allow sortable column headers to wrap. */
+#result_list thead th .text a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Action checkbox */
+#result_list .action-checkbox-column {
+    width: 24px;
+}
+
+/* ID */
+#result_list .column-id {
+    width: 7%;
+}
+
+/* Test case */
+#result_list .column-test_case {
+    width: 25%;
+}
+
+/* URL */
+#result_list .column-display_url {
+    width: 16%;
+}
+
+/* Passed */
+#result_list .column-passed {
+    width: 10%;
+}
+
+/* Center the pass and fail icons. */
+#result_list .field-passed {
+    text-align: center;
+}
+
+/* Preserve comment formatting and wrap long image URLs. */
+#result_list .field-comment {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* Wrap long test case names inside the filter sidebar. */
+#changelist-filter a {
+    overflow-wrap: anywhere;
+}
