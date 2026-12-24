@@ -51,7 +51,6 @@ def validation(
     """Execute a validation and persist its result."""
 
     result = ValidationResult()
-    url = page.url
 
     try:
         yield result
@@ -66,7 +65,7 @@ def validation(
     try:
         save_result(
             test_case=test_case,
-            url=url,
+            url=page.url,
             passed=passed,
             comment=result.comment,
         )

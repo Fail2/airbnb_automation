@@ -2,6 +2,9 @@ from django.conf import settings
 from playwright.sync_api import sync_playwright
 
 from automation.pages.home_page import HomePage
+from automation.pages.refine_page import RefinePage
+from .pages.details_page import DetailsPage
+from automation.utils import enable_click_indicator
 
 
 def run_tests() -> None:
@@ -36,12 +39,14 @@ def run_tests() -> None:
                 # Step 04
                 guest_count = home_page.verify_guest_picker()
 
-                # Temporary verification
-                print(f"Check-in: {check_in}")
-                print(f"Checkout: {check_out}")
-                print(f"Guests: {guest_count}")
+                refine_page = RefinePage(page)
 
-                page.pause()
+                #Step 05
+                listing_cards = refine_page.verify_refine_page(check_in, check_out, guest_count)
+
+                # Step 6: Property details page
+                details_page = DetailsPage(page)
+                details_page.verify_details_page(listing_cards)
             finally:
                 context.close()
 
