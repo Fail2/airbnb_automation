@@ -101,7 +101,7 @@ class RefinePage:
         # TC-05.09: Listing title check
         with validation(
             self.page,
-            f"refine_page - {product_id} - Title check",
+            f"refine_page - Product Title check",
         ) as result:
             title = (
                 card.get_by_test_id("listing-card-title")
@@ -111,12 +111,12 @@ class RefinePage:
 
             assert title, "Listing title is empty."
 
-            result.comment = f"Title: {title}"
+            result.comment = f"Product Id:{product_id}\nTitle: {title}"
 
         # TC-05.10: Listing price check
         with validation(
             self.page,
-            f"refine_page - {product_id} - Price check",
+            f"refine_page - Product Price check",
         ) as result:
             price_button = (
                 card.get_by_test_id("price-availability-row").locator("button").first
@@ -155,16 +155,17 @@ class RefinePage:
 
             if original_price is not None:
                 result.comment = (
+                    f"Product Id: {product_id}\n"
                     f"Original price: ${original_price}, "
                     f"Discounted price: ${current_price}"
                 )
             else:
-                result.comment = f"Price: ${current_price}"
+                result.comment = f"Product Id: {product_id}\nPrice: ${current_price}"
 
         # TC-05.11: Listing image URL check
         with validation(
             self.page,
-            f"refine_page - {product_id} - Image URL check",
+            f"refine_page - Product Image URL check",
         ) as result:
             image = card.get_by_test_id("listing-image").locator("img").first
 
@@ -180,7 +181,7 @@ class RefinePage:
 
             assert image_url, "Listing image URL is missing."
 
-            result.comment = f"Image URL: {image_url}"
+            result.comment = f"Product Id: {product_id}\nImage URL: {image_url}"
 
     def verify_refine_page(
         self,
