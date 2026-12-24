@@ -117,3 +117,33 @@ def take_screenshot(page: Page, name: str) -> None:
 
     except Exception:
         logger.exception("Failed to capture screenshot: %s", name)
+
+
+def enable_click_indicator(page: Page) -> None:
+    """Display a red circle at every mouse click position."""
+
+    page.add_init_script(
+        """
+        document.addEventListener("pointerdown", (event) => {
+            const circle = document.createElement("div");
+
+            Object.assign(circle.style, {
+                position: "fixed",
+                left: `${event.clientX}px`,
+                top: `${event.clientY}px`,
+                width: "30px",
+                height: "30px",
+                backgroundColor: "rgba(255, 0, 0, 0.5)",
+                border: "3px solid red",
+                borderRadius: "50%",
+                transform: "translate(-50%, -50%)",
+                pointerEvents: "none",
+                zIndex: "2147483647"
+            });
+
+            document.body.appendChild(circle);
+
+            setTimeout(() => circle.remove(), 1500);
+        }, true);
+        """
+    )
