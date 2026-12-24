@@ -88,7 +88,6 @@ class DetailsPage:
                 selected_card.click()
 
             details_page = popup.value
-            print(details_page)
 
             details_page.wait_for_load_state(
                 "domcontentloaded",
@@ -98,7 +97,7 @@ class DetailsPage:
         except PlaywrightError:
             with validation(
                 self.page,
-                f"details_page - {product_id} - Page load check",
+                f"details_page - Page Dom Content load check",
             ):
                 raise
 
@@ -110,18 +109,18 @@ class DetailsPage:
         # TC-06.03: Details page load check
         with validation(
             details_page,
-            f"details_page - {product_id} - Page load check",
+            f"details_page - Page load check",
         ) as result:
             expect(details_page.locator("main")).to_be_visible(
                 timeout=10000,
             )
 
-            result.comment = "Details page loaded successfully."
+            result.comment = f"Product Id: {product_id}\nDetails page loaded successfully."
 
         # TC-06.04: Property title check
         with validation(
             details_page,
-            f"details_page - {product_id} - Title check",
+            f"details_page - Product Title check",
         ) as result:
             title = (
                 details_page.locator("main h1").first.inner_text(timeout=5000).strip()
@@ -129,12 +128,12 @@ class DetailsPage:
 
             assert title, "Property title is empty."
 
-            result.comment = f"Title: {title}"
+            result.comment = f"Product Id: {product_id}\nTitle: {title}"
 
         # TC-06.05: Property subtitle check
         with validation(
             details_page,
-            f"details_page - {product_id} - Subtitle check",
+            f"details_page - Product Subtitle check",
         ) as result:
             subtitle = (
                 details_page.locator("main h2").first.inner_text(timeout=5000).strip()
@@ -142,7 +141,7 @@ class DetailsPage:
 
             assert subtitle, "Property subtitle is empty."
 
-            result.comment = f"Subtitle: {subtitle}"
+            result.comment = f"Product Id: {product_id}\nSubtitle: {subtitle}"
 
         # Capture the details page before opening the gallery.
         take_screenshot(
@@ -153,13 +152,14 @@ class DetailsPage:
         # TC-06.06: Gallery image URLs check
         with validation(
             details_page,
-            f"details_page - {product_id} - Gallery image URLs check",
+            f"details_page - Product Gallery image URLs check",
         ) as result:
             image_urls = self._get_image_urls(details_page)
 
             assert image_urls, "No gallery image URLs found."
 
             result.comment = (
+                f"Product Id: {product_id}\n"
                 f"Total images: {len(image_urls)}\n"
                 f"Image URLs:\n{json.dumps(image_urls, indent=4)}"
             )
